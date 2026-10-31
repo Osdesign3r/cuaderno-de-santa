@@ -49,21 +49,16 @@ export function useSanta() {
   const [hoy, setHoy] = useState('');
   const [error, setError] = useState<string | null>(null);
   const vivo = useRef(true);
-  const secuencia = useRef(0);
-  const ultimaCarga = useRef(0);
 
   const recargar = useCallback(async () => {
-    // Si una carga más nueva ya salió, la respuesta de esta (más lenta) se descarta: no revive datos viejos.
-    const mia = ++secuencia.current;
-    ultimaCarga.current = Date.now();
     try {
       const d = await cargar();
-      if (!vivo.current || mia !== secuencia.current) return;
+      if (!vivo.current) return;
       setDatos(d);
       setHoy(hoyBogota());
       setError(null);
     } catch {
-      if (vivo.current && mia === secuencia.current) setError('No pude hablar con el Polo Norte. Revisa la conexión.');
+      if (vivo.current) setError('No pude hablar con el Polo Norte. Revisa la conexión.');
     }
   }, []);
 
@@ -71,9 +66,8 @@ export function useSanta() {
     vivo.current = true;
     setHoy(hoyBogota());
     void recargar();
-    // focus + visibilitychange suelen dispararse juntos al volver a la app: una sola carga.
     const visible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - ultimaCarga.current > 5_000) void recargar();
+      if (document.visibilityState === 'visible') void recargar();
     };
     const t = setInterval(visible, 30_000);
     document.addEventListener('visibilitychange', visible);
@@ -132,6 +126,8 @@ export const api = {
     rpc('santa_guardar_visita', { p_token: token, p_nino: nino, p_desde: desde, p_hasta: hasta, p_id: null, p_nota: nota ?? null }),
   setAvatar: (token: string, nino: string, emoji: string, tono: string) =>
     rpc('santa_set_avatar', { p_token: token, p_nino: nino, p_emoji: emoji, p_tono: tono }),
+  setRayo: (token: string, clave: string, on: boolean) => rpc('santa_set_rayo', { p_token: token, p_clave: clave, p_on: on }),
+  darRayo: (token: string, registro: string) => rpc('santa_dar_rayo', { p_token: token, p_registro: registro }),
   borrarVisita: (token: string, id: string) => rpc('santa_borrar_visita', { p_token: token, p_id: id }),
 };
 
@@ -153,4 +149,6 @@ export const ERRORES: Record<string, string> = {
   sin_pin: 'Todavía no hay un PIN. Crea uno.',
   fechas: 'Las fechas de la visita no son válidas.',
   no_existe: 'No encontré ese registro.',
+  rayo_ocupado: 'Ese ⚡ ya se lo dieron a otro niño hoy. Quítaselo primero si quieres cambiarlo.',
+  no_rayo: 'Esa tarea no es de carrera. Actívala en ⚙️ Ajustes.',
 };

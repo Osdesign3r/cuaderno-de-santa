@@ -6,7 +6,7 @@ import type { Config, Habito, Nino, Registro, Visita } from './types.ts';
 const cfg: Config = { inicio: '2026-10-12', fin: '2026-12-24', maxBonosDia: 2 };
 
 const H = (clave: string, tipo: Habito['tipo'], puntos: number, puntos_peque: number | null = puntos, solo: string | null = null, orden = 0): Habito => ({
-  id: `h-${clave}`, clave, nombre: clave, emoji: '·', tipo, puntos, puntos_peque, solo_nino: solo, orden,
+  id: `h-${clave}`, clave, nombre: clave, emoji: '·', tipo, puntos, puntos_peque, solo_nino: solo, orden, rayo: false,
 });
 const habitos: Habito[] = [
   H('cama', 'diario', 2), H('taza', 'diario', 2), H('paz', 'diario', 2), H('cuarto', 'diario', 2), H('comer', 'diario', 2),

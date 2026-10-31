@@ -23,6 +23,7 @@ export type Habito = {
   puntos_peque: number | null;
   solo_nino: string | null;
   orden: number;
+  rayo: boolean;
 };
 
 export type Registro = {
