@@ -10,7 +10,7 @@ const H = (clave: string, tipo: Habito['tipo'], puntos: number, puntos_peque: nu
 });
 const habitos: Habito[] = [
   H('cama', 'diario', 2), H('taza', 'diario', 2), H('paz', 'diario', 2), H('cuarto', 'diario', 2), H('comer', 'diario', 2),
-  H('loza', 'bono', 3), H('berrinche', 'retroceso', -3, -1), H('reparar', 'reparacion', 2, 1),
+  H('arena', 'semanal', 4), H('loza', 'bono', 3), H('berrinche', 'retroceso', -3, -1), H('reparar', 'reparacion', 2, 1),
   H('llamada', 'atencion', 2, 2, 'oriana'),
 ];
 const hid = (c: string) => habitos.find((h) => h.clave === c)!.id;
@@ -171,4 +171,14 @@ test('hoy cuenta desde la primera anotación: marcar una tarea nunca baja el %',
   // y una ayuda extra también suma
   const bono = calcular(chris, habitos, [...cerrados, R(chris, 'loza', '2026-11-01')], [], cfg, '2026-11-01');
   assert.ok(bono.pct! > antes.pct!);
+});
+
+test('una tarea semanal (arena) no entra en el máximo diario: se puede llegar al 100%', () => {
+  const dias: Registro[] = [];
+  for (let i = 0; i < 14; i++) dias.push(...diaCompleto(chris, addDays('2026-10-20', i)));
+  const sin = calcular(chris, habitos, dias, [], cfg, '2026-11-03');
+  assert.ok(sin.pct !== null && Math.round(sin.pct) >= 100);
+  const con = calcular(chris, habitos, [...dias, R(chris, 'arena', '2026-10-25')], [], cfg, '2026-11-03');
+  assert.equal(con.total, sin.total + 4);
+  assert.ok(con.pct! >= sin.pct!);
 });

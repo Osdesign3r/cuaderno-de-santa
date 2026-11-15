@@ -8,7 +8,7 @@ import { SledTrack } from '@/components/SledTrack';
 import { TONOS } from '@/components/tono';
 import { Avatar, Cargando, ErrorCaja, NivelPill, StarsRow } from '@/components/ui';
 import { useSanta, useStats } from '@/lib/data';
-import { NIVELES, addDays, fmtDia, habitosPara, mensajeSanta, nombreHabito, veredicto } from '@/lib/santa';
+import { NIVELES, addDays, fmtDia, habitosPara, lunesDe, mensajeSanta, nombreHabito, veredicto } from '@/lib/santa';
 
 const INICIAL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
@@ -38,6 +38,7 @@ export default function DetalleNino() {
   const lejos = !nino.siempre_en_casa && !s.enCasaHoy;
   const prueba = habitosPara(habitos, nino);
   const diarios = prueba.filter((h) => h.tipo === 'diario');
+  const semanales = prueba.filter((h) => h.tipo === 'semanal');
   const atencion = prueba.filter((h) => h.tipo === 'atencion');
   const porId = new Map(habitos.map((h) => [h.id, h]));
 
@@ -164,6 +165,19 @@ export default function DetalleNino() {
                     {hecho ? '✅' : h.emoji}
                   </span>
                   {!peque && <span className="text-[11px] leading-tight text-muted">{nombreHabito(h, nino)}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {!lejos && semanales.length > 0 && (
+          <ul className="mt-4 flex flex-wrap gap-2">
+            {semanales.map((h) => {
+              const lun = lunesDe(hoy);
+              const hecha = misRegistros.some((r) => r.habito_id === h.id && r.fecha >= lun && r.fecha <= addDays(lun, 6));
+              return (
+                <li key={h.id} className="pill" style={hecha ? { background: t.soft, color: t.c } : { background: 'rgba(255,255,255,0.08)', color: '#a8b3e2' }}>
+                  {h.emoji} {h.nombre} · esta semana {hecha ? '✓' : '(pendiente)'}
                 </li>
               );
             })}

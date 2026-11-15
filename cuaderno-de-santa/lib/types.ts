@@ -1,5 +1,5 @@
 export type Tono = 'ambar' | 'turquesa' | 'rosa';
-export type TipoHabito = 'diario' | 'bono' | 'atencion' | 'retroceso' | 'reparacion';
+export type TipoHabito = 'diario' | 'semanal' | 'bono' | 'atencion' | 'retroceso' | 'reparacion';
 
 export type Nino = {
   id: string;
