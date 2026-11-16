@@ -150,5 +150,6 @@ export const ERRORES: Record<string, string> = {
   fechas: 'Las fechas de la visita no son válidas.',
   no_existe: 'No encontré ese registro.',
   rayo_ocupado: 'Ese ⚡ ya se lo dieron a otro niño hoy. Quítaselo primero si quieres cambiarlo.',
+  ya_esta_semana: 'Esa tarea ya se anotó esta semana (es una vez por semana).',
   no_rayo: 'Esa tarea no es de carrera. Actívala en ⚙️ Ajustes.',
 };

@@ -96,6 +96,12 @@ export function nombreHabito(h: Habito, n: Nino): string {
   return h.nombre;
 }
 
+/** Lunes de la semana (lunes a domingo) de una fecha ISO. */
+export function lunesDe(iso: string): string {
+  const dow = new Date(`${iso}T12:00:00Z`).getUTCDay();
+  return addDays(iso, -((dow + 6) % 7));
+}
+
 export function habitosPara(habitos: Habito[], n: Nino): Habito[] {
   return habitos
     .filter((h) => !h.solo_nino || h.solo_nino === n.slug)
@@ -293,7 +299,7 @@ export function calcular(
     }
     return m;
   })();
-  const bonosTotal = registros.filter((r) => r.nino_id === nino.id && r.tipo === 'bono').length;
+  const bonosTotal = registros.filter((r) => r.nino_id === nino.id && (r.tipo === 'bono' || r.tipo === 'semanal')).length;
   const nDiarios = habitos.filter((h) => h.tipo === 'diario').length;
   const hayPerfecto = dias.some((d) => d.diarios >= nDiarios && d.retro === 0);
 
@@ -376,7 +382,7 @@ export function mensajeSanta(nino: Nino, s: Stats, habitos: Habito[], hoy: strin
   }
   const hechos = habitos.filter((h) => s.hoyHechos.has(h.id));
   const diarios = hechos.filter((h) => h.tipo === 'diario' && FRASES[h.clave]);
-  const bonos = hechos.filter((h) => h.tipo === 'bono');
+  const bonos = hechos.filter((h) => h.tipo === 'bono' || h.tipo === 'semanal');
   if (bonos.length > 0) return `¡Un ayudante de Santa! Anotamos tu ayuda de hoy, ${nombre}.`;
   if (diarios.length >= 4) return `¡Casi perfecto, ${nombre}! Vimos que ${FRASES[diarios[0].clave]} y mucho más.`;
   if (diarios.length > 0) return `Vimos que ${FRASES[diarios[diarios.length - 1].clave]}, ${nombre}. ¡Sigue así!`;

@@ -6,7 +6,7 @@ import { PinPad } from '@/components/PinPad';
 import { TONOS } from '@/components/tono';
 import { Avatar, Cargando, ErrorCaja } from '@/components/ui';
 import { ERRORES, api, useSanta, useStats } from '@/lib/data';
-import { TZ, addDays, enCasaEl, fmtDia, habitosPara, nombreHabito, puntosDe } from '@/lib/santa';
+import { TZ, addDays, enCasaEl, fmtDia, habitosPara, lunesDe, nombreHabito, puntosDe } from '@/lib/santa';
 import type { Habito, Nino, Registro } from '@/lib/types';
 
 type Fase = 'cargando' | 'crear' | 'entrar' | 'panel';
@@ -187,6 +187,7 @@ function Panel({ token, onBloquear }: { token: string; onBloquear: (m?: string) 
   const antes = hoy < cfg.inicio;
   const lista = habitosPara(habitos, nino);
   const diarios = lista.filter((h) => h.tipo === 'diario');
+  const semanales = lista.filter((h) => h.tipo === 'semanal');
   const bonos = lista.filter((h) => h.tipo === 'bono');
   const atencion = lista.filter((h) => h.tipo === 'atencion');
   const retros = lista.filter((h) => h.tipo === 'retroceso');
@@ -196,10 +197,12 @@ function Panel({ token, onBloquear }: { token: string; onBloquear: (m?: string) 
   const delDia = registros
     .filter((r) => r.nino_id === nino.id && r.fecha === fecha)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const hechos = new Set(delDia.filter((r) => ['diario', 'bono', 'atencion'].includes(r.tipo)).map((r) => r.habito_id));
+  const hechos = new Set(delDia.filter((r) => ['diario', 'semanal', 'bono', 'atencion'].includes(r.tipo)).map((r) => r.habito_id));
   const ollas = bonos.find((h) => h.clave === 'ollas');
   const loza = bonos.find((h) => h.clave === 'loza');
   const nBonos = delDia.filter((r) => r.tipo === 'bono' && r.habito_id !== ollas?.id).length;
+  const lunes = lunesDe(fecha);
+  const hechoSemana = (h: Habito) => registros.some((r) => r.nino_id === nino.id && r.habito_id === h.id && r.fecha >= lunes && r.fecha <= addDays(lunes, 6));
   const nRep = delDia.filter((r) => r.tipo === 'reparacion').length;
   const ptsDia = delDia.reduce((a, r) => a + r.puntos, 0);
 
@@ -423,6 +426,17 @@ function Panel({ token, onBloquear }: { token: string; onBloquear: (m?: string) 
           </button>
         )}
       </Grupo>
+
+      {semanales.length > 0 && (
+        <Grupo titulo="Tarea de la semana (1 vez)">
+          <div className="grid grid-cols-2 gap-2">
+            {semanales.map((h) => (
+              <ChipH key={h.id} h={h} nino={nino} hecho={hechos.has(h.id)} deshabilitado={bloqueado || (hechoSemana(h) && !hechos.has(h.id))} cargando={pend.has(`${nino.slug}:${h.clave}`)} onClick={() => void marcar(h)} color={t.c} soft={t.soft} />
+            ))}
+          </div>
+          {semanales.some((h) => hechoSemana(h) && !hechos.has(h.id)) && <p className="mt-2 text-xs text-muted">Ya se anotó otro día de esta semana (lunes a domingo).</p>}
+        </Grupo>
+      )}
 
       <Grupo titulo={`Ayudante de Santa · ${nBonos}/${cfg.maxBonosDia}`}>
         <div className="grid grid-cols-2 gap-2">
