@@ -2,12 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Carta, cartas, ERRORES } from '@/lib/data';
-import { campanitas, santaHabla } from '@/lib/sonido';
+import { campanitas } from '@/lib/sonido';
+import { EnvioEpico } from './EnvioEpico';
 import { SantaVoz } from './SantaVoz';
 
-type Fase = 'confirmar' | 'doblar' | 'sello' | 'vuelo' | 'fin' | 'error';
-
-const quietoMovimiento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+type Fase = 'confirmar' | 'epico' | 'error';
 
 function leido(clave: string): boolean {
   try {
@@ -66,29 +65,8 @@ export function CartaSanta({ slug, nombre, noLee, onCarta }: { slug: string; nom
     setMsg(r.ok ? '✏️ Guardado. Puedes seguir luego.' : (ERRORES[r.error ?? 'red'] ?? ERRORES.red));
   }
 
-  async function enviar() {
-    setFase('doblar');
-    const llamada = cartas.guardar(slug, deseo, promesa, texto, true);
-    const rapido = quietoMovimiento();
-    const esperar = (ms: number) => new Promise((r) => setTimeout(r, rapido ? 0 : ms));
-    await esperar(1500);
-    const r = await llamada;
-    if (!r.ok) {
-      setMsg(ERRORES[r.error ?? 'red'] ?? ERRORES.red);
-      setFase('error');
-      return;
-    }
-    setFase('sello');
-    campanitas(false);
-    navigator.vibrate?.(30);
-    await esperar(1500);
-    setFase('vuelo');
-    await esperar(2800);
-    setFase('fin');
-    campanitas(true);
-    santaHabla(`¡Carta recibida, ${nombre}! Los duendes la llevan al Polo Norte.`);
-    await cargar();
-  }
+  // Los pequeños no escriben: papá o mamá dejan la carta guardada y ellos la envían con su botón.
+  const enviarCarta = () => (noLee ? cartas.guardar(slug, carta?.deseo ?? '', carta?.promesa ?? '', carta?.texto ?? '', true) : cartas.guardar(slug, deseo, promesa, texto, true));
 
   if (!cargada) return null;
 
@@ -130,7 +108,17 @@ export function CartaSanta({ slug, nombre, noLee, onCarta }: { slug: string; nom
             <p className="mt-2 text-muted">Santa guarda lo que pediste, pero también mira cómo te portas cada día.</p>
           </div>
         ) : noLee ? (
-          <p className="text-sm text-muted">Dile a mamá o a papá lo que quieres pedirle a Santa y ellos escriben tu carta. 🎅</p>
+          carta?.deseo ? (
+            <div className="text-center">
+              <p className="text-lg">¡Tu carta está lista! Mamá y papá escribieron lo que les dijiste. 🎅</p>
+              <SantaVoz texto={`Querido Santa. Lo que más quiero es ${carta.deseo}. ${carta.promesa ? `Prometo ${carta.promesa}.` : ''} ${carta.texto}. Con cariño, ${nombre}.`} grande />
+              <button onClick={() => setFase('confirmar')} className="mt-3 min-h-14 w-full rounded-2xl bg-gold text-xl font-semibold text-night-900 active:scale-95">
+                ✉️ ¡Enviar mi carta!
+              </button>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">Dile a mamá o a papá lo que quieres pedirle a Santa y ellos escriben tu carta. Después tú la envías al Polo Norte. 🎅</p>
+          )
         ) : (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted">Los duendes leen tu carta y se la cuentan a Santa. Una vez enviada, ya no se puede cambiar.</p>
@@ -163,52 +151,40 @@ export function CartaSanta({ slug, nombre, noLee, onCarta }: { slug: string; nom
       </section>
 
       {/* Ceremonia de envío */}
-      {fase && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-night-950/95 px-6 text-center" role="dialog" aria-modal="true" aria-label="Enviar la carta al Polo Norte">
-          {fase === 'confirmar' && (
-            <div className="max-w-sm">
-              <p className="text-6xl" aria-hidden>📜</p>
-              <h2 className="mt-3 text-2xl font-semibold">¿Lista para enviarla?</h2>
-              <p className="mt-2 text-muted">Cuando la selles, viaja al Polo Norte y ya no se puede cambiar.</p>
-              <div className="mt-5 grid grid-cols-2 gap-2">
-                <button onClick={() => setFase(null)} className="min-h-12 rounded-2xl bg-white/10 font-medium active:scale-95">Revisar otra vez</button>
-                <button onClick={() => void enviar()} className="min-h-12 rounded-2xl bg-gold font-semibold text-night-900 active:scale-95">¡Sí, enviar!</button>
-              </div>
+      {fase === 'confirmar' && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-night-950/95 px-6 text-center" role="dialog" aria-modal="true" aria-label="Enviar la carta al Polo Norte">
+          <div className="max-w-sm">
+            <p className="text-6xl" aria-hidden>📜</p>
+            <h2 className="mt-3 text-2xl font-semibold">¿Lista para enviarla?</h2>
+            <p className="mt-2 text-muted">Cuando la selles, viaja al Polo Norte y ya no se puede cambiar.</p>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button onClick={() => setFase(null)} className="min-h-12 rounded-2xl bg-white/10 font-medium active:scale-95">Revisar otra vez</button>
+              <button onClick={() => setFase('epico')} className="min-h-12 rounded-2xl bg-gold font-semibold text-night-900 active:scale-95">¡Sí, enviar!</button>
             </div>
-          )}
-          {(fase === 'doblar' || fase === 'sello' || fase === 'vuelo') && (
-            <div className={`escena-envio fase-${fase}`} aria-live="polite">
-              <div className="papel-envio" aria-hidden>📜</div>
-              <div className="sobre-envio" aria-hidden>✉️</div>
-              <div className="sello-envio" aria-hidden>⭐</div>
-              <p className="texto-envio mt-6 text-xl font-medium text-gold-soft">
-                {fase === 'doblar' ? 'Doblando tu carta…' : fase === 'sello' ? 'Sellando con una estrella…' : 'Los duendes se la llevan…'}
-              </p>
-              {fase === 'vuelo' && (
-                <div className="chispas" aria-hidden>
-                  {['✨', '⭐', '✨', '❄️', '✨', '⭐'].map((c, i) => (
-                    <span key={i} style={{ left: `${10 + i * 15}%`, animationDelay: `${i * 0.25}s` }}>{c}</span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-          {fase === 'fin' && (
-            <div className="max-w-sm">
-              <p className="pop-final text-7xl" aria-hidden>🛷</p>
-              <h2 className="mt-3 text-3xl font-semibold text-gold">¡Carta enviada!</h2>
-              <p className="mt-2 text-lg text-ink">Va camino al Polo Norte, {nombre}. Los duendes la leerán esta noche.</p>
-              <p className="mt-2 text-sm text-muted">Quizás Santa te responda… ¡revisa por aquí!</p>
-              <button onClick={() => setFase(null)} className="mt-6 min-h-12 w-full rounded-2xl bg-gold text-lg font-semibold text-night-900 active:scale-95">Listo</button>
-            </div>
-          )}
-          {fase === 'error' && (
-            <div className="max-w-sm">
-              <p className="text-5xl" aria-hidden>🪨</p>
-              <p className="mt-3 text-lg">{msg}</p>
-              <button onClick={() => setFase(null)} className="mt-5 min-h-12 w-full rounded-2xl bg-white/10 font-medium active:scale-95">Volver a mi carta</button>
-            </div>
-          )}
+          </div>
+        </div>
+      )}
+      {fase === 'epico' && (
+        <EnvioEpico
+          nombre={nombre}
+          enviar={enviarCarta}
+          alFallar={(m) => {
+            setMsg(m);
+            setFase('error');
+          }}
+          alTerminar={() => {
+            setFase(null);
+            void cargar();
+          }}
+        />
+      )}
+      {fase === 'error' && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-night-950/95 px-6 text-center" role="alertdialog" aria-modal="true">
+          <div className="max-w-sm">
+            <p className="text-5xl" aria-hidden>🪨</p>
+            <p className="mt-3 text-lg">{msg}</p>
+            <button onClick={() => setFase(null)} className="mt-5 min-h-12 w-full rounded-2xl bg-white/10 font-medium active:scale-95">Volver a mi carta</button>
+          </div>
         </div>
       )}
 
