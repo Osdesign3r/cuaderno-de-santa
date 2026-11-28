@@ -131,6 +131,49 @@ export const api = {
   borrarVisita: (token: string, id: string) => rpc('santa_borrar_visita', { p_token: token, p_id: id }),
 };
 
+/* ───────── Cartas a Santa ───────── */
+
+export type Carta = {
+  existe: boolean;
+  deseo: string;
+  promesa: string;
+  texto: string;
+  enviada_at: string | null;
+  respondida: boolean;
+  respuesta: string | null;
+  respondida_at: string | null;
+};
+export type CartaPadres = { slug: string; nombre: string; emoji: string; deseo: string | null; promesa: string | null; texto: string | null; enviada_at: string | null; respuesta: string | null; respondida_at: string | null };
+
+export const cartas = {
+  mia: async (slug: string): Promise<Carta | null> => {
+    const { data, error } = await sb.rpc('santa_carta_mia', { p_nino: slug });
+    if (error || !data || !(data as { ok?: boolean }).ok) return null;
+    const d = data as Partial<Carta>;
+    return {
+      existe: !!d.existe,
+      deseo: d.deseo ?? '',
+      promesa: d.promesa ?? '',
+      texto: d.texto ?? '',
+      enviada_at: d.enviada_at ?? null,
+      respondida: !!d.respondida,
+      respuesta: d.respuesta ?? null,
+      respondida_at: d.respondida_at ?? null,
+    };
+  },
+  guardar: (slug: string, deseo: string, promesa: string, texto: string, enviar: boolean) =>
+    rpc('santa_carta_guardar', { p_nino: slug, p_deseo: deseo, p_promesa: promesa, p_texto: texto, p_enviar: enviar }),
+  padres: async (token: string): Promise<{ ok: boolean; error?: string; cartas: CartaPadres[] }> => {
+    const { data, error } = await sb.rpc('santa_cartas_padres', { p_token: token });
+    if (error || !data) return { ok: false, error: 'red', cartas: [] };
+    const d = data as { ok: boolean; error?: string; cartas?: CartaPadres[] };
+    return { ok: d.ok, error: d.error, cartas: d.cartas ?? [] };
+  },
+  guardarPadres: (token: string, slug: string, deseo: string, promesa: string, texto: string, enviar: boolean) =>
+    rpc('santa_carta_padres_guardar', { p_token: token, p_nino: slug, p_deseo: deseo, p_promesa: promesa, p_texto: texto, p_enviar: enviar }),
+  responder: (token: string, slug: string, respuesta: string) => rpc('santa_carta_responder', { p_token: token, p_nino: slug, p_respuesta: respuesta }),
+};
+
 export const ERRORES: Record<string, string> = {
   red: 'Sin conexión con el Polo Norte. Intenta de nuevo.',
   sesion: 'Tu sesión venció. Entra de nuevo con el PIN.',
@@ -151,5 +194,9 @@ export const ERRORES: Record<string, string> = {
   no_existe: 'No encontré ese registro.',
   rayo_ocupado: 'Ese ⚡ ya se lo dieron a otro niño hoy. Quítaselo primero si quieres cambiarlo.',
   ya_esta_semana: 'Esa tarea ya se anotó esta semana (es una vez por semana).',
+  aun_no: 'Esa tarea empieza mañana.',
+  ya_enviada: 'Esa carta ya viajó al Polo Norte.',
+  carta_vacia: 'Escribe al menos lo que más quieres para poder enviarla.',
+  sin_carta: 'Todavía no hay una carta enviada para responder.',
   no_rayo: 'Esa tarea no es de carrera. Actívala en ⚙️ Ajustes.',
 };

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CartasPadres } from '@/components/CartasPadres';
 import { PinPad } from '@/components/PinPad';
 import { TONOS } from '@/components/tono';
 import { Avatar, Cargando, ErrorCaja } from '@/components/ui';
@@ -207,7 +208,8 @@ function Panel({ token, onBloquear }: { token: string; onBloquear: (m?: string) 
   const ptsDia = delDia.reduce((a, r) => a + r.puntos, 0);
 
   const huboRetroDia = delDia.some((r) => r.tipo === 'retroceso');
-  const pendientesDia = diarios.filter((h) => !hechos.has(h.id) && !(h.clave === 'paz' && huboRetroDia)).length;
+  const vigentes = diarios.filter((h) => !h.desde || fecha >= h.desde);
+  const pendientesDia = vigentes.filter((h) => !hechos.has(h.id) && !(h.clave === 'paz' && huboRetroDia)).length;
 
   // Días sin anotar (los 3 anteriores y, de noche, hoy): después de 3 días ya no se pueden registrar y cuentan cero.
   const horaBogota = Number(new Date().toLocaleString('en-US', { timeZone: TZ, hour: 'numeric', hour12: false })) % 24;
@@ -248,7 +250,7 @@ function Panel({ token, onBloquear }: { token: string; onBloquear: (m?: string) 
   async function marcarDiaCompleto() {
     if (pend.has('completo')) return;
     const huboRetro = delDia.some((r) => r.tipo === 'retroceso');
-    const faltan = diarios.filter((h) => !hechos.has(h.id) && !(h.clave === 'paz' && huboRetro));
+    const faltan = vigentes.filter((h) => !hechos.has(h.id) && !(h.clave === 'paz' && huboRetro));
     if (faltan.length === 0) return;
     setPend((p) => new Set(p).add('completo'));
     let puestos = 0;
@@ -413,7 +415,7 @@ function Panel({ token, onBloquear }: { token: string; onBloquear: (m?: string) 
       <Grupo titulo="Deberes del día">
         <div className="grid grid-cols-2 gap-2">
           {diarios.map((h) => (
-            <ChipH key={h.id} h={h} nino={nino} hecho={hechos.has(h.id)} deshabilitado={bloqueado} cargando={pend.has(`${nino.slug}:${h.clave}`)} onClick={() => void marcar(h)} color={t.c} soft={t.soft} />
+            <ChipH key={h.id} h={h} nino={nino} hecho={hechos.has(h.id)} deshabilitado={bloqueado || (!!h.desde && fecha < h.desde)} cargando={pend.has(`${nino.slug}:${h.clave}`)} onClick={() => void marcar(h)} color={t.c} soft={t.soft} />
           ))}
         </div>
         {pendientesDia > 0 && (
@@ -523,6 +525,8 @@ function Panel({ token, onBloquear }: { token: string; onBloquear: (m?: string) 
           </ul>
         )}
       </Grupo>
+
+      <CartasPadres token={token} onBloquear={onBloquear} />
 
       {!nino.siempre_en_casa && <Visitas nino={nino} token={token} visitas={visitasNino} cfg={cfg} recargar={recargar} fallo={fallo} />}
 

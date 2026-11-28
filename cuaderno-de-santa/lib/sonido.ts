@@ -149,3 +149,36 @@ export function santaHabla(texto: string, alTerminar?: () => void) {
 export function callarSanta() {
   if (vozDisponible()) window.speechSynthesis.cancel();
 }
+
+/** Campanitas del Polo Norte: arpegio corto para el sellado y envío de la carta (usa su propio contexto). */
+export function campanitas(final = false) {
+  if (typeof window === 'undefined') return;
+  try {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const c = new AC();
+    const g = c.createGain();
+    g.gain.value = 0.18;
+    g.connect(c.destination);
+    const notas = final ? ['C5', 'E5', 'G5', 'C6', 'E6', 'G6'] : ['G5', 'C6'];
+    notas.forEach((n, i) => {
+      const t = c.currentTime + i * 0.16;
+      const f = frecuencia(n);
+      for (const [mult, vol] of [[1, 1], [2.01, 0.35]] as const) {
+        const o = c.createOscillator();
+        const v = c.createGain();
+        o.type = 'sine';
+        o.frequency.value = f * mult;
+        v.gain.setValueAtTime(0, t);
+        v.gain.linearRampToValueAtTime(vol, t + 0.01);
+        v.gain.exponentialRampToValueAtTime(0.0008, t + 1.1);
+        o.connect(v).connect(g);
+        o.start(t);
+        o.stop(t + 1.2);
+      }
+    });
+    setTimeout(() => void c.close(), 2600);
+  } catch {
+    /* sin audio, la animación sigue */
+  }
+}
