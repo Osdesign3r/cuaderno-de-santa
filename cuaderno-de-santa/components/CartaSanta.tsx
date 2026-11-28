@@ -33,7 +33,9 @@ export function CartaSanta({ slug, nombre, noLee, onCarta }: { slug: string; nom
   const [fase, setFase] = useState<Fase | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [abierta, setAbierta] = useState(false);
+  const [ayuda, setAyuda] = useState(false); // papá o mamá escriben con el niño que aún no lee
   const tocado = useRef(false);
+  const usaForm = !noLee || ayuda;
 
   const cargar = useCallback(async () => {
     const c = await cartas.mia(slug);
@@ -66,7 +68,7 @@ export function CartaSanta({ slug, nombre, noLee, onCarta }: { slug: string; nom
   }
 
   // Los pequeños no escriben: papá o mamá dejan la carta guardada y ellos la envían con su botón.
-  const enviarCarta = () => (noLee ? cartas.guardar(slug, carta?.deseo ?? '', carta?.promesa ?? '', carta?.texto ?? '', true) : cartas.guardar(slug, deseo, promesa, texto, true));
+  const enviarCarta = () => (usaForm ? cartas.guardar(slug, deseo, promesa, texto, true) : cartas.guardar(slug, carta?.deseo ?? '', carta?.promesa ?? '', carta?.texto ?? '', true));
 
   if (!cargada) return null;
 
@@ -107,7 +109,7 @@ export function CartaSanta({ slug, nombre, noLee, onCarta }: { slug: string; nom
             </p>
             <p className="mt-2 text-muted">Santa guarda lo que pediste, pero también mira cómo te portas cada día.</p>
           </div>
-        ) : noLee ? (
+        ) : !usaForm ? (
           carta?.deseo ? (
             <div className="text-center">
               <p className="text-lg">¡Tu carta está lista! Mamá y papá escribieron lo que les dijiste. 🎅</p>
@@ -115,13 +117,21 @@ export function CartaSanta({ slug, nombre, noLee, onCarta }: { slug: string; nom
               <button onClick={() => setFase('confirmar')} className="mt-3 min-h-14 w-full rounded-2xl bg-gold text-xl font-semibold text-night-900 active:scale-95">
                 ✉️ ¡Enviar mi carta!
               </button>
+              <button onClick={() => setAyuda(true)} className="mt-2 min-h-11 w-full rounded-2xl bg-white/10 text-sm active:scale-95">✍️ Cambiar algo con mamá o papá</button>
             </div>
           ) : (
-            <p className="text-sm text-muted">Dile a mamá o a papá lo que quieres pedirle a Santa y ellos escriben tu carta. Después tú la envías al Polo Norte. 🎅</p>
+            <div className="text-center">
+              <p className="text-lg">Cuéntales a mamá o a papá qué le quieres pedir a Santa y ellos escriben tu carta. 🎅</p>
+              <button onClick={() => setAyuda(true)} className="mt-3 min-h-14 w-full rounded-2xl bg-gold text-xl font-semibold text-night-900 active:scale-95">
+                ✍️ Escribir mi carta con mamá o papá
+              </button>
+            </div>
           )
         ) : (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-muted">Los duendes leen tu carta y se la cuentan a Santa. Una vez enviada, ya no se puede cambiar.</p>
+            <p className="text-sm text-muted">
+              {noLee ? `Mamá o papá: escriban lo que ${nombre} les vaya diciendo. ` : ''}Los duendes leen la carta y se la cuentan a Santa. Una vez enviada, ya no se puede cambiar.
+            </p>
             <div className="carta-papel flex flex-col gap-3 rounded-2xl p-4">
               <label className="text-sm font-semibold">
                 Querido Santa, lo que más quiero es…
