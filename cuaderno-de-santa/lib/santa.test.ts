@@ -6,11 +6,11 @@ import type { Config, Habito, Nino, Registro, Visita } from './types.ts';
 const cfg: Config = { inicio: '2026-10-12', fin: '2026-12-24', maxBonosDia: 2 };
 
 const H = (clave: string, tipo: Habito['tipo'], puntos: number, puntos_peque: number | null = puntos, solo: string | null = null, orden = 0): Habito => ({
-  id: `h-${clave}`, clave, nombre: clave, emoji: '·', tipo, puntos, puntos_peque, solo_nino: solo, orden, rayo: false,
+  id: `h-${clave}`, clave, nombre: clave, emoji: '·', tipo, puntos, puntos_peque, solo_nino: solo, orden, rayo: false, desde: null,
 });
 const habitos: Habito[] = [
   H('cama', 'diario', 2), H('taza', 'diario', 2), H('paz', 'diario', 2), H('cuarto', 'diario', 2), H('comer', 'diario', 2),
-  H('arena', 'semanal', 4), H('loza', 'bono', 3), H('berrinche', 'retroceso', -3, -1), H('reparar', 'reparacion', 2, 1),
+  H('arena', 'semanal', 4), { ...H('estudio', 'diario', 2, 2, 'chris,oriana'), desde: '2026-11-28' }, H('loza', 'bono', 3), H('berrinche', 'retroceso', -3, -1), H('reparar', 'reparacion', 2, 1),
   H('llamada', 'atencion', 2, 2, 'oriana'),
 ];
 const hid = (c: string) => habitos.find((h) => h.clave === c)!.id;
@@ -181,4 +181,18 @@ test('una tarea semanal (arena) no entra en el máximo diario: se puede llegar a
   const con = calcular(chris, habitos, [...dias, R(chris, 'arena', '2026-10-25')], [], cfg, '2026-11-03');
   assert.equal(con.total, sin.total + 4);
   assert.ok(con.pct! >= sin.pct!);
+});
+
+test('una tarea diaria nueva no diluye los días anteriores a su fecha, y solo aplica a quien le toca', () => {
+  const dias: Registro[] = [];
+  for (let i = 0; i < 14; i++) dias.push(...diaCompleto(chris, addDays('2026-11-14', i)).filter((r) => true));
+  // días 14-27 nov completos con 5 deberes: 100%
+  const antes = calcular(chris, habitos, dias.filter((r) => r.fecha <= '2026-11-27'), [], cfg, '2026-11-28');
+  assert.ok(antes.pct !== null && Math.round(antes.pct) >= 100);
+  assert.equal(antes.maxDia, 12);
+  // Anthony no tiene "estudio": su máximo sigue en 10
+  assert.equal(calcular(anthony, habitos, [], [], cfg, '2026-11-28').maxDia, 10);
+  // Un día con la tarea nueva sin hacer sí pesa (hoy ya la incluye)
+  const hoy = calcular(chris, habitos, [...dias.filter((r) => r.fecha <= '2026-11-27'), ...diaCompleto(chris, '2026-11-28')], [], cfg, '2026-11-29');
+  assert.ok(hoy.pct! < 100);
 });

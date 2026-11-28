@@ -24,6 +24,7 @@ export type Habito = {
   solo_nino: string | null;
   orden: number;
   rayo: boolean;
+  desde: string | null;
 };
 
 export type Registro = {

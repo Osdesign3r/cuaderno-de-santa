@@ -1,14 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { useCallback, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { CartaSanta } from '@/components/CartaSanta';
 import { Countdown } from '@/components/Countdown';
 import { SantaVoz } from '@/components/SantaVoz';
 import { SledTrack } from '@/components/SledTrack';
 import { TONOS } from '@/components/tono';
 import { Avatar, Cargando, ErrorCaja, NivelPill, StarsRow } from '@/components/ui';
-import { useSanta, useStats } from '@/lib/data';
-import { NIVELES, addDays, fmtDia, habitosPara, lunesDe, mensajeSanta, nombreHabito, veredicto } from '@/lib/santa';
+import { type Carta, useSanta, useStats } from '@/lib/data';
+import { type CartaResumen, NIVELES, addDays, fmtDia, habitosPara, lunesDe, mensajeSanta, nombreHabito, veredicto } from '@/lib/santa';
 
 const INICIAL = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
@@ -16,6 +18,9 @@ export default function DetalleNino() {
   const { slug } = useParams<{ slug: string }>();
   const { datos, hoy, error, recargar } = useSanta();
   const stats = useStats(datos, hoy);
+
+  const [cartaRes, setCartaRes] = useState<CartaResumen>(null);
+  const alCargarCarta = useCallback((c: Carta | null) => setCartaRes(c ? { deseo: c.deseo, promesa: c.promesa, enviada: !!c.enviada_at } : null), []);
 
   const nino = datos?.ninos.find((n) => n.slug === slug);
   const s = nino ? stats[nino.slug] : undefined;
@@ -37,7 +42,7 @@ export default function DetalleNino() {
   const { cfg, habitos, registros } = datos;
   const lejos = !nino.siempre_en_casa && !s.enCasaHoy;
   const prueba = habitosPara(habitos, nino);
-  const diarios = prueba.filter((h) => h.tipo === 'diario');
+  const diarios = prueba.filter((h) => h.tipo === 'diario' && (!h.desde || h.desde <= hoy));
   const semanales = prueba.filter((h) => h.tipo === 'semanal');
   const atencion = prueba.filter((h) => h.tipo === 'atencion');
   const porId = new Map(habitos.map((h) => [h.id, h]));
@@ -48,7 +53,7 @@ export default function DetalleNino() {
   const buenosSemana = semana.filter((d) => d.bueno).length;
   const bonosSemana = misRegistros.filter((r) => r.tipo === 'bono' && porId.get(r.habito_id)?.clave !== 'ollas' && r.fecha >= addDays(hoy, -6) && r.fecha <= hoy).length;
   const ganadas = s.insignias.filter((i) => i.ganada);
-  const mensaje = mensajeSanta(nino, s, habitos, hoy, cfg);
+  const mensaje = mensajeSanta(nino, s, habitos, hoy, cfg, cartaRes);
   const finalDia = hoy >= cfg.fin;
 
   const cuando = (f: string) => (f === hoy ? 'hoy' : f === addDays(hoy, -1) ? 'ayer' : fmtDia(f, { weekday: 'short', day: 'numeric' }));
@@ -72,6 +77,8 @@ export default function DetalleNino() {
         </p>
         <SantaVoz texto={mensaje} grande={noLee} />
       </section>
+
+      <CartaSanta slug={nino.slug} nombre={nino.nombre} noLee={noLee} onCarta={alCargarCarta} />
 
       <section className="card p-4" aria-label="El camino de tu trineo">
         <div className="mb-1 flex items-center justify-between">

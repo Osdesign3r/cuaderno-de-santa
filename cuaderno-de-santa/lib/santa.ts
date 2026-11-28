@@ -92,7 +92,7 @@ export function puntosDe(h: Habito, n: Nino): number {
 
 /** Nombre que ve cada niño (Anthony, de 4, no lava: lleva). */
 export function nombreHabito(h: Habito, n: Nino): string {
-  if (n.modo === 'peque' && h.clave === 'taza') return 'Llevar mi taza';
+  if (n.modo === 'peque' && h.clave === 'taza') return 'Llevar mi loza';
   return h.nombre;
 }
 
@@ -102,9 +102,14 @@ export function lunesDe(iso: string): string {
   return addDays(iso, -((dow + 6) % 7));
 }
 
+/** `solo_nino` puede traer varios niños separados por coma (p. ej. "chris,oriana"). */
+export function aplicaA(h: Habito, n: Nino): boolean {
+  return !h.solo_nino || h.solo_nino.split(',').includes(n.slug);
+}
+
 export function habitosPara(habitos: Habito[], n: Nino): Habito[] {
   return habitos
-    .filter((h) => !h.solo_nino || h.solo_nino === n.slug)
+    .filter((h) => aplicaA(h, n))
     .filter((h) => h.tipo !== 'atencion' || !n.siempre_en_casa)
     .sort((a, b) => a.orden - b.orden);
 }
@@ -155,7 +160,12 @@ export function calcular(
   hoy: string,
 ): Stats {
   const porId = new Map(habitos.map((h) => [h.id, h]));
-  const maxDia = habitos.filter((h) => h.tipo === 'diario').reduce((s, h) => s + puntosDe(h, nino), 0);
+  // Máximo de puntos de un día: solo los deberes diarios de ese niño que ya estaban vigentes ese día
+  // (una tarea nueva no cambia retroactivamente lo que se podía ganar en días ya vividos).
+  const diariosNino = habitos.filter((h) => h.tipo === 'diario' && aplicaA(h, nino));
+  const diariosDe = (d: string) => diariosNino.filter((h) => !h.desde || h.desde <= d);
+  const maxDe = (d: string) => diariosDe(d).reduce((s, h) => s + puntosDe(h, nino), 0);
+  const maxDia = maxDe(hoy);
   const temporada = eachDay(cfg.inicio, cfg.fin);
   const disponibles = temporada.filter((d) => enCasaEl(nino, visitas, d));
   const completos = disponibles.filter((d) => d < hoy);
@@ -216,16 +226,17 @@ export function calcular(
     return h && h.tipo === 'diario' ? a + puntosDe(h, nino) : a;
   }, 0);
   const ptsCuenta = cerrados.reduce((a, d) => a + sumaDia(d), 0) + (hoyCuenta ? sumaDia(hoy) : 0);
-  const denCuenta = cerrados.length * maxDia + (hoyConRetro ? maxDia : hoyCuenta ? hechoHoyMax : 0);
+  const denCuenta = cerrados.reduce((a, d) => a + maxDe(d), 0) + (hoyConRetro ? maxDia : hoyCuenta ? hechoHoyMax : 0);
   const diasCuenta = cerrados.length + (hoyCuenta ? 1 : 0);
   // Con menos de un día completo de evidencia todavía no hay nivel que medir.
   const pct = maxDia > 0 && denCuenta >= maxDia ? Math.max(0, (ptsCuenta / denCuenta) * 100) : null;
-  const pctFinal = disponibles.length > 0 && maxDia > 0 ? (total / (disponibles.length * maxDia)) * 100 : 0;
+  const maxTemporada = disponibles.reduce((a, d) => a + maxDe(d), 0);
+  const pctFinal = maxTemporada > 0 ? (total / maxTemporada) * 100 : 0;
 
-  const meta = disponibles.length * maxDia * (META_PCT / 100);
+  const meta = maxTemporada * (META_PCT / 100);
   const clamp = (x: number) => Math.max(0, Math.min(1, x));
   const progreso = meta > 0 ? clamp(total / meta) : 0;
-  const ritmo = meta > 0 ? clamp((completos.length * maxDia * (RITMO_PCT / 100)) / meta) : 0;
+  const ritmo = meta > 0 ? clamp((completos.reduce((a, d) => a + maxDe(d), 0) * (RITMO_PCT / 100)) / meta) : 0;
 
   const sinAnotar = !registros.some((r) => r.nino_id === nino.id);
   const nivelBase = sinAnotar ? OBSERVACION : nivelPorPct(pct === null ? null : Math.min(pct, 100));
@@ -300,8 +311,8 @@ export function calcular(
     return m;
   })();
   const bonosTotal = registros.filter((r) => r.nino_id === nino.id && (r.tipo === 'bono' || r.tipo === 'semanal')).length;
-  const nDiarios = habitos.filter((h) => h.tipo === 'diario').length;
-  const hayPerfecto = dias.some((d) => d.diarios >= nDiarios && d.retro === 0);
+  const nDiarios = diariosDe(hoy).length;
+  const hayPerfecto = dias.some((d) => d.enCasa && d.diarios >= diariosDe(d.fecha).length && d.retro === 0);
 
   const insignias: Insignia[] = [
     { id: 'perfecto', emoji: '🌟', nombre: 'Día perfecto', pista: `Cumple los ${nDiarios} deberes en un día`, ganada: hayPerfecto },
@@ -342,7 +353,9 @@ export function calcular(
 
 const FRASES: Record<string, string> = {
   cama: 'tendiste tu cama',
-  taza: 'cuidaste tu taza',
+  taza: 'lavaste tu loza',
+  estudio: 'leíste o hiciste mates',
+  dibujar: 'dibujaste algo lindo',
   paz: 'hoy hubo paz',
   cuarto: 'ordenaste tu cuarto',
   comer: 'comiste juicioso',
@@ -356,7 +369,46 @@ function pick<T>(arr: T[], seed: string): T {
 }
 
 /** Mensajes del duende de Santa (habla en 3.ª persona de Santa; no hace falta que "sea" Santa). */
-export function mensajeSanta(nino: Nino, s: Stats, habitos: Habito[], hoy: string, cfg: Config): string {
+export type CartaResumen = { deseo: string; promesa: string; enviada: boolean } | null;
+
+/** El mensaje del día; si el niño ya envió su carta, el duende la usa para motivarlo (sin prometer el regalo). */
+export function mensajeSanta(nino: Nino, s: Stats, habitos: Habito[], hoy: string, cfg: Config, carta: CartaResumen = null): string {
+  const base = mensajeBase(nino, s, habitos, hoy, cfg);
+  if (hoy < cfg.inicio || hoy > cfg.fin || (!s.enCasaHoy && !nino.siempre_en_casa)) return base;
+  const nombre = nino.nombre;
+  const seed = `${nino.slug}${hoy}carta`;
+  if (!carta?.enviada) {
+    return pick([true, false], seed) ? `${base} ✉️ Los duendes todavía esperan tu carta para Santa.` : base;
+  }
+  const deseo = carta.deseo.trim();
+  const promesa = carta.promesa.trim();
+  if (s.retrocesoHoy && !s.reparadoHoy && promesa) {
+    return `${base} En tu carta prometiste ${promesa}, ${nombre}. Los duendes lo recuerdan.`;
+  }
+  if (!deseo) return base;
+  const idx = NIVELES.findIndex((n) => n.id === s.nivel.id);
+  if (idx <= 1 && s.nivel.id !== 'observacion') {
+    return `${base} Tu carta pide ${deseo}, pero Santa también lee el cuaderno. Todavía hay tiempo de cambiar la historia.`;
+  }
+  if (idx >= 2) {
+    return pick(
+      [
+        `${base} Tu carta con ${deseo} va con buena nota… pero Santa decide recién el 24.`,
+        `${base} Los duendes le contaron a Santa lo que pediste: ${deseo}. Sigue así.`,
+      ],
+      seed,
+    );
+  }
+  return pick(
+    [
+      `${base} Los duendes guardaron tu carta con ${deseo}. Lo que hagas hoy también viaja al Polo.`,
+      base,
+    ],
+    seed,
+  );
+}
+
+function mensajeBase(nino: Nino, s: Stats, habitos: Habito[], hoy: string, cfg: Config): string {
   const seed = `${nino.slug}${hoy}`;
   const nombre = nino.nombre;
   if (hoy < cfg.inicio) return `¡Hola, ${nombre}! Soy un duende de Santa. Mañana empezamos a anotar: ya afilamos los lápices.`;
