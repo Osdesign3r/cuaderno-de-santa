@@ -182,3 +182,92 @@ export function campanitas(final = false) {
     /* sin audio, la animación sigue */
   }
 }
+
+function sonar(fn: (c: AudioContext, g: GainNode) => void, cierraEn: number, vol = 0.18) {
+  if (typeof window === 'undefined') return;
+  try {
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const c = new AC();
+    const g = c.createGain();
+    g.gain.value = vol;
+    g.connect(c.destination);
+    fn(c, g);
+    setTimeout(() => void c.close(), cierraEn);
+  } catch {
+    /* sin audio, la animación sigue */
+  }
+}
+
+/** Soplido de viento mágico: ruido filtrado que sube de tono. */
+export function whoosh() {
+  sonar((c, g) => {
+    const len = c.sampleRate * 1.6;
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 3;
+    f.frequency.setValueAtTime(300, c.currentTime);
+    f.frequency.exponentialRampToValueAtTime(3200, c.currentTime + 1.4);
+    const v = c.createGain();
+    v.gain.setValueAtTime(0.0001, c.currentTime);
+    v.gain.exponentialRampToValueAtTime(1, c.currentTime + 0.5);
+    v.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1.6);
+    src.connect(f).connect(v).connect(g);
+    src.start();
+  }, 2000, 0.22);
+}
+
+/** Cascabeles del trineo: pings agudos rápidos y desordenados. */
+export function cascabeles(segundos = 3) {
+  sonar((c, g) => {
+    const base = ['E6', 'G6', 'C7', 'A6', 'D7'];
+    for (let i = 0; i < segundos * 7; i++) {
+      const t = c.currentTime + i * 0.14 + Math.random() * 0.06;
+      const f = frecuencia(base[Math.floor(Math.random() * base.length)]);
+      const o = c.createOscillator();
+      const v = c.createGain();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      v.gain.setValueAtTime(0, t);
+      v.gain.linearRampToValueAtTime(0.5, t + 0.005);
+      v.gain.exponentialRampToValueAtTime(0.0008, t + 0.35);
+      o.connect(v).connect(g);
+      o.start(t);
+      o.stop(t + 0.4);
+    }
+  }, segundos * 1000 + 800, 0.1);
+}
+
+/** Estruendo suave de fuegos artificiales mágicos. */
+export function estallido() {
+  sonar((c, g) => {
+    const o = c.createOscillator();
+    const v = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(140, c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(40, c.currentTime + 0.35);
+    v.gain.setValueAtTime(0.9, c.currentTime);
+    v.gain.exponentialRampToValueAtTime(0.0008, c.currentTime + 0.4);
+    o.connect(v).connect(g);
+    o.start();
+    o.stop(c.currentTime + 0.45);
+    for (let i = 0; i < 5; i++) {
+      const t = c.currentTime + 0.12 + i * 0.07;
+      const p = c.createOscillator();
+      const pv = c.createGain();
+      p.type = 'sine';
+      p.frequency.value = frecuencia(['C6', 'E6', 'G6', 'C7', 'E7'][i]);
+      pv.gain.setValueAtTime(0, t);
+      pv.gain.linearRampToValueAtTime(0.35, t + 0.01);
+      pv.gain.exponentialRampToValueAtTime(0.0008, t + 0.7);
+      p.connect(pv).connect(g);
+      p.start(t);
+      p.stop(t + 0.8);
+    }
+  }, 1500, 0.2);
+}

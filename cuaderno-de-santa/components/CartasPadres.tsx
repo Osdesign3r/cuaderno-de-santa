@@ -74,7 +74,7 @@ function Editor({ c, token, alCambiar, fallo }: { c: CartaPadres; token: string;
         </>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-xs text-muted">Aún no la envía. Si es Anthony, escríbela tú con lo que te dicte.</p>
+          <p className="text-xs text-muted">Aún no la envía. Si es Anthony, escríbela tú con lo que te dicte y toca «Guardar»: en su pantalla le aparecerá el botón para enviarla él mismo, con toda la animación.</p>
           <input value={deseo} onChange={(e) => setDeseo(e.target.value)} maxLength={80} placeholder="Lo que más quiere…" className="min-h-12 rounded-xl bg-white/10 px-3 text-ink" />
           <input value={promesa} onChange={(e) => setPromesa(e.target.value)} maxLength={100} placeholder="Promete…" className="min-h-12 rounded-xl bg-white/10 px-3 text-ink" />
           <textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={900} rows={3} placeholder="Le cuenta a Santa…" className="rounded-xl bg-white/10 px-3 py-2 text-ink" />
