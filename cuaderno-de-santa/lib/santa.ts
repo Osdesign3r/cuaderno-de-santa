@@ -51,9 +51,10 @@ export const OBSERVACION: Nivel = { id: 'observacion', nombre: 'En observación'
 export const VENTANA_DIAS = 14;
 export const TOPE_DIAS = 7;
 
-export const META_PCT = 90;
-/** Ritmo que marca la estrella fantasma: el umbral de "Lista Buena". */
-export const RITMO_PCT = 70;
+/** El trineo llega a Nochebuena al sumar este % de una temporada perfecta (el 90% anterior era irreal: nadie llegaba). */
+export const META_PCT = 50;
+/** Ritmo de la estrella fantasma: el ritmo justo para llegar a la meta el 24. */
+export const RITMO_PCT = META_PCT;
 
 export function nivelPorPct(pct: number | null): Nivel {
   if (pct === null) return NIVELES[1]; // todos arrancan como Elfo aprendiz
