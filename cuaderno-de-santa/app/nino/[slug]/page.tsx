@@ -140,9 +140,15 @@ export default function DetalleNino() {
               </p>
             ) : (
               s.siguiente && s.faltanParaSiguiente !== null && s.faltanParaSiguiente > 0 && (
-                <p className="mt-2 text-center text-sm text-muted">
-                  Te faltan <b className="text-gold">{s.faltanParaSiguiente} puntos</b> para ser {s.siguiente.emoji} {s.siguiente.nombre}.
-                </p>
+                s.siguienteAlcanzable ? (
+                  <p className="mt-2 text-center text-sm text-muted">
+                    Te faltan <b className="text-gold">{s.faltanParaSiguiente} puntos</b> para ser {s.siguiente.emoji} {s.siguiente.nombre}. ¡Todos los días que quedan cuentan!
+                  </p>
+                ) : (
+                  <p className="mt-2 text-center text-sm text-muted">
+                    Ya quedan pocos días: {s.siguiente.emoji} {s.siguiente.nombre} se escapó esta vez. ¡Cuida tu nivel hasta Nochebuena!
+                  </p>
+                )
               )
             )}
             <p className="mt-2 text-center text-xs text-muted">Lo de hoy ya cuenta (se confirma al cerrar el día) y pesa durante 2 semanas.</p>
