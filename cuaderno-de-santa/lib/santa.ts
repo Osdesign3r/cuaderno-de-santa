@@ -129,6 +129,8 @@ export type Stats = {
   nivel: Nivel;
   siguiente: Nivel | null;
   faltanParaSiguiente: number | null;
+  /** false si, aun con todos los días que quedan perfectos, no se llega al siguiente nivel. */
+  siguienteAlcanzable: boolean;
   diasDisponibles: number;
   diasCompletos: number;
   maxDia: number;
@@ -259,9 +261,22 @@ export function calcular(
     }
   }
   const siguiente = siguienteNivel(nivel);
+  // Puntos que faltan para el siguiente nivel, medidos como se leerá el nivel al cierre (Nochebuena):
+  // ventana de 14 días que termina el último día de la temporada, con los días por vivir a su máximo.
+  // Si ni con todo perfecto alcanza, se dice (alcanzable=false) en vez de prometer algo imposible.
   let faltan: number | null = null;
+  let alcanzable = true;
   if (siguiente && pct !== null && !tope) {
-    faltan = Math.max(0, Math.ceil((denCuenta * siguiente.desde) / 100 - ptsCuenta));
+    const ventanaFinal = disponibles.filter((d) => d <= cfg.fin).slice(-VENTANA_DIAS);
+    const ptsVentana = ventanaFinal.filter((d) => d <= hoy).reduce((a, d) => a + sumaDia(d), 0);
+    const denVentana = ventanaFinal.reduce((a, d) => a + maxDe(d), 0);
+    const porGanar =
+      ventanaFinal.filter((d) => d > hoy).reduce((a, d) => a + maxDe(d), 0) +
+      (ventanaFinal.includes(hoy) ? Math.max(0, maxDia - hechoHoyMax) : 0);
+    faltan = Math.max(0, Math.ceil((denVentana * siguiente.desde) / 100 - ptsVentana));
+    alcanzable = faltan <= porGanar;
+    // Un tropiezo reciente sigue poniendo techo en Nochebuena: Favorito no se alcanza si el último fue hace <7 días del 24.
+    if (siguiente.id === NIVELES[3].id && ultimoRetro && diffDays(ultimoRetro, cfg.fin) < TOPE_DIAS) alcanzable = false;
   }
 
   // Racha: días buenos consecutivos (solo días en casa). Hoy no rompe la racha si aún no termina.
@@ -330,6 +345,7 @@ export function calcular(
     nivel,
     siguiente,
     faltanParaSiguiente: faltan,
+    siguienteAlcanzable: alcanzable,
     diasDisponibles: disponibles.length,
     diasCompletos: completos.length,
     maxDia,

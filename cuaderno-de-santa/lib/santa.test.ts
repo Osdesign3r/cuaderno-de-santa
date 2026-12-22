@@ -196,3 +196,14 @@ test('una tarea diaria nueva no diluye los días anteriores a su fecha, y solo a
   const hoy = calcular(chris, habitos, [...dias.filter((r) => r.fecha <= '2026-11-27'), ...diaCompleto(chris, '2026-11-28')], [], cfg, '2026-11-29');
   assert.ok(hoy.pct! < 100);
 });
+
+test('faltan puntos: se mide al cierre de Nochebuena y avisa si ya no alcanza', () => {
+  // Chris: 12 días buenos (10 pts) y 2 días en cero → 120/140 = 85,7% hoy (22 dic), nivel Lista Buena.
+  const regs: Registro[] = [];
+  for (let i = 0; i < 12; i++) regs.push(...diaCompleto(chris, addDays('2026-12-08', i - 0)).slice(0, 5));
+  const s = calcular(chris, habitos, regs.filter((r) => r.fecha <= '2026-12-19'), [], cfg, '2026-12-22');
+  assert.equal(s.nivel.id, 'buena');
+  // Con 3 días por vivir (22, 23, 24) se pueden ganar 30 pts como máximo.
+  const malo = calcular(chris, habitos, diaCompleto(chris, '2026-12-01'), [], cfg, '2026-12-22');
+  assert.equal(malo.siguienteAlcanzable, false);
+});
