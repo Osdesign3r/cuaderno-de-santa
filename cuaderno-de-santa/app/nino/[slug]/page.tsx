@@ -146,7 +146,7 @@ export default function DetalleNino() {
                   </p>
                 ) : (
                   <p className="mt-2 text-center text-sm text-muted">
-                    Ya quedan pocos días: {s.siguiente.emoji} {s.siguiente.nombre} se escapó esta vez. ¡Cuida tu nivel hasta Nochebuena!
+                    🎄 Quedan pocos días y cada tarea suma a tu nivel hasta Nochebuena. ¡Los duendes siguen mirando!
                   </p>
                 )
               )
