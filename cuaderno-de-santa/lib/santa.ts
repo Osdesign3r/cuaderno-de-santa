@@ -270,9 +270,17 @@ export function calcular(
     const ventanaFinal = disponibles.filter((d) => d <= cfg.fin).slice(-VENTANA_DIAS);
     const ptsVentana = ventanaFinal.filter((d) => d <= hoy).reduce((a, d) => a + sumaDia(d), 0);
     const denVentana = ventanaFinal.reduce((a, d) => a + maxDe(d), 0);
+    // Lo que aún se puede sumar: tareas diarias pendientes + ayudas extra (hasta el tope por día), que suman puntos sin subir el máximo.
+    const bonosNino = habitos.filter((h) => h.tipo === 'bono' && aplicaA(h, nino) && (!h.desde || h.desde <= cfg.fin));
+    const hechosHoyIds = new Set(hoyRegs.map((r) => r.habito_id));
+    const topBonos = (lista: Habito[], n: number) =>
+      lista.map((h) => puntosDe(h, nino)).sort((a, b) => b - a).slice(0, Math.max(0, n)).reduce((a, x) => a + x, 0);
+    const bonosDia = topBonos(bonosNino, cfg.maxBonosDia);
+    const bonosHoyRestan = topBonos(bonosNino.filter((h) => !hechosHoyIds.has(h.id)), cfg.maxBonosDia - hoyRegs.filter((r) => r.tipo === 'bono').length);
+    const futuros = ventanaFinal.filter((d) => d > hoy);
     const porGanar =
-      ventanaFinal.filter((d) => d > hoy).reduce((a, d) => a + maxDe(d), 0) +
-      (ventanaFinal.includes(hoy) ? Math.max(0, maxDia - hechoHoyMax) : 0);
+      futuros.reduce((a, d) => a + maxDe(d) + bonosDia, 0) +
+      (ventanaFinal.includes(hoy) ? Math.max(0, maxDia - hechoHoyMax) + bonosHoyRestan : 0);
     faltan = Math.max(0, Math.ceil((denVentana * siguiente.desde) / 100 - ptsVentana));
     alcanzable = faltan <= porGanar;
     // Un tropiezo reciente sigue poniendo techo en Nochebuena: Favorito no se alcanza si el último fue hace <7 días del 24.
