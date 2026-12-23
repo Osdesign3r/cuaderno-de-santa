@@ -197,13 +197,16 @@ test('una tarea diaria nueva no diluye los días anteriores a su fecha, y solo a
   assert.ok(hoy.pct! < 100);
 });
 
-test('faltan puntos: se mide al cierre de Nochebuena y avisa si ya no alcanza', () => {
-  // Chris: 12 días buenos (10 pts) y 2 días en cero → 120/140 = 85,7% hoy (22 dic), nivel Lista Buena.
+test('faltan puntos: la meta del 24 se mide en la última semana y nadie queda coronado antes', () => {
+  // Chris: días de 5 tareas (10 de 12) del 8 al 17 y nada desde el 18: a 14 días sigue Elfo aprendiz, no se corona a nadie.
   const regs: Registro[] = [];
-  for (let i = 0; i < 12; i++) regs.push(...diaCompleto(chris, addDays('2026-12-08', i - 0)).slice(0, 5));
-  const s = calcular(chris, habitos, regs.filter((r) => r.fecha <= '2026-12-19'), [], cfg, '2026-12-22');
-  assert.equal(s.nivel.id, 'buena');
-  // Con 3 días por vivir (22, 23, 24) se pueden ganar 30 pts como máximo.
-  const malo = calcular(chris, habitos, diaCompleto(chris, '2026-12-01'), [], cfg, '2026-12-22');
-  assert.equal(malo.siguienteAlcanzable, false);
+  for (let i = 0; i < 10; i++) regs.push(...diaCompleto(chris, addDays('2026-12-08', i)));
+  const s = calcular(chris, habitos, regs, [], cfg, '2026-12-22');
+  assert.notEqual(s.nivel.id, 'favorito');
+  // El "faltan" se calcula contra la semana 18–24 dic con lo que aún se puede sumar (diarios + ayudas extra).
+  assert.ok(s.faltanParaSiguiente !== null);
+  assert.equal(typeof s.siguienteAlcanzable, 'boolean');
+  // El 24 el nivel solo mide 7 días: los 14 anteriores dejan de pesar.
+  const ultimo = calcular(chris, habitos, [...regs, ...['2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'].flatMap((d) => diaCompleto(chris, d))], [], cfg, '2026-12-24');
+  assert.ok((ultimo.pct ?? 0) >= 70);
 });

@@ -50,6 +50,8 @@ export const OBSERVACION: Nivel = { id: 'observacion', nombre: 'En observación'
 /** Días que miden el nivel, y días que un tropiezo pone techo (Favorito de Santa) al nivel. */
 export const VENTANA_DIAS = 14;
 export const TOPE_DIAS = 7;
+/** Veredicto de Nochebuena: el 24 el nivel mide solo la última semana (y el "faltan" se calcula contra eso), para que lo de estos días alcance a pesar. */
+export const VENTANA_FINAL_DIAS = 7;
 
 /** El trineo llega a Nochebuena al sumar este % de una temporada perfecta (el 90% anterior era irreal: nadie llegaba). */
 export const META_PCT = 50;
@@ -222,7 +224,9 @@ export function calcular(
   const hoyRegs = porFecha.get(hoy) ?? [];
   const hoyConRetro = dias.some((d) => d.fecha === hoy && d.retro > 0);
   const hoyCuenta = hoyRegs.length > 0;
-  const cerrados = completos.slice(-(hoyCuenta ? VENTANA_DIAS - 1 : VENTANA_DIAS));
+  // Hasta el último día el nivel sigue midiendo 14 días (nadie queda coronado antes de tiempo); el veredicto del 24 mide la última semana.
+  const ventanaHoy = hoy >= cfg.fin ? VENTANA_FINAL_DIAS : VENTANA_DIAS;
+  const cerrados = completos.slice(-(hoyCuenta ? ventanaHoy - 1 : ventanaHoy));
   const sumaDia = (d: string) => (porFecha.get(d) ?? []).reduce((a, r) => a + r.puntos, 0);
   const hechoHoyMax = hoyRegs.reduce((a, r) => {
     const h = porId.get(r.habito_id);
@@ -267,7 +271,7 @@ export function calcular(
   let faltan: number | null = null;
   let alcanzable = true;
   if (siguiente && pct !== null && !tope) {
-    const ventanaFinal = disponibles.filter((d) => d <= cfg.fin).slice(-VENTANA_DIAS);
+    const ventanaFinal = disponibles.filter((d) => d <= cfg.fin).slice(-VENTANA_FINAL_DIAS);
     const ptsVentana = ventanaFinal.filter((d) => d <= hoy).reduce((a, d) => a + sumaDia(d), 0);
     const denVentana = ventanaFinal.reduce((a, d) => a + maxDe(d), 0);
     const porGanar =
